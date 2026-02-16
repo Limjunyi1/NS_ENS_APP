@@ -10,7 +10,11 @@ const SearchBar = ({ large = false, autoFocus = false }) => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (query.trim()) {
-      navigate(`/profile/${query.trim()}`);
+      if (query.includes(',') || query.includes('\n')) {
+        navigate('/graph', { state: { bulkPairs: query } });
+      } else {
+        navigate(`/profile/${query.trim()}`);
+      }
       setQuery('');
     }
   };

@@ -65,6 +65,10 @@ DATABASES = {
     }
 }
 
+# Vercel Configuration for SQLite (Read-only filesystem workaround)
+if os.environ.get('VERCEL'):
+    DATABASES['default']['NAME'] = Path('/tmp/db.sqlite3')
+
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},

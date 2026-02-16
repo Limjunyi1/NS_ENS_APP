@@ -21,8 +21,13 @@ const Navbar = () => {
 
   const handleSearch = (e) => {
     e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/profile/${searchQuery.trim()}`);
+    const query = searchQuery.trim();
+    if (query) {
+      if (query.includes(',') || query.includes('\n')) {
+        navigate('/graph', { state: { bulkPairs: query } });
+      } else {
+        navigate(`/profile/${query}`);
+      }
       setSearchQuery('');
     }
   };

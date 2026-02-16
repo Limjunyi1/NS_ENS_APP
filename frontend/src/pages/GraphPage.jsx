@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Network } from 'vis-network';
 import { DataSet } from 'vis-data';
 import axios from 'axios';
@@ -15,6 +15,7 @@ const GraphPage = () => {
   const nodesRef = useRef(new DataSet([]));
   const edgesRef = useRef(new DataSet([]));
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [fromNode, setFromNode] = useState('');
   const [toNode, setToNode] = useState('');
@@ -242,10 +243,10 @@ const GraphPage = () => {
   };
 
   // Bulk add
-  const handleBulkAdd = async () => {
-    if (!bulkText.trim()) return;
+  const processBulkAdd = useCallback(async (text) => {
+    if (!text || !text.trim()) return;
     try {
-      const res = await axios.post('/api/bulk_add/', { pairs: bulkText });
+      const res = await axios.post('/api/bulk_add/', { pairs: text });
       if (res.data.status === 'success' && res.data.added) {
         res.data.added.forEach(({ from, to }) => {
           if (!nodesRef.current.get(from)) {
@@ -259,14 +260,33 @@ const GraphPage = () => {
             edgesRef.current.add({ id: edgeId, from, to });
           }
         });
-        setBulkText('');
         updateCounts();
         showStatus('success', `Added ${res.data.added.length} connection(s)`);
+        return true;
       }
     } catch (err) {
       showStatus('error', 'Failed to import connections');
     }
+    return false;
+  }, [updateCounts, showStatus]);
+
+  const handleBulkAdd = async () => {
+    const success = await processBulkAdd(bulkText);
+    if (success) setBulkText('');
   };
+
+  // Handle navigation with bulk data
+  useEffect(() => {
+    if (location.state?.bulkPairs) {
+      processBulkAdd(location.state.bulkPairs);
+      // Clear state to prevent re-running on refresh? 
+      // React Router state persists on refresh usually, but we want it to run once.
+      // Ideally we replace state, but for now this is fine as long as we don't loop.
+      // Actually, we should probably clear the history state or just run it.
+      // Since dependencies include processBulkAdd which is stable (useCallback), it runs once on mount/location change.
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state, processBulkAdd]);
 
   // Graph controls
   const zoomIn = () => {
