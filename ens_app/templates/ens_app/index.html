@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ENS Profile Viewer</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .container { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+        h1 { margin-bottom: 1.5rem; color: #333; }
+        input[type="text"] { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 16px; margin-bottom: 1rem; }
+        button { width: 100%; padding: 12px; background: #3b82f6; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; transition: background 0.2s; }
+        button:hover { background: #2563eb; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>ENS Viewer</h1>
+        <p style="margin-bottom: 1.5rem; color: #666;">Enter an ENS name to view profile, or enter pairs (e.g., "vitalik.eth, balajis.eth") to visualize connections.</p>
+        <form method="POST" action="{% url 'index' %}">
+            {% csrf_token %}
+            <input type="text" name="ens_name" placeholder="vitalik.eth or vitalik.eth, balajis.eth" required autofocus>
+            <button type="submit">Go</button>
+        </form>
+        <a href="{% url 'graph' %}" style="display:block; margin-top:1rem; color:#3b82f6; text-decoration:none; font-size: 14px;">Advanced Graph Input &rarr;</a>
+        
+        <div id="loading" style="display:none; text-align:center; margin-top:1.5rem;">
+            <div style="display:inline-block; width:24px; height:24px; border:3px solid #f3f3f3; border-top:3px solid #3b82f6; border-radius:50%; animation:spin 1s linear infinite;"></div>
+            <p style="color:#666; margin-top:0.5rem; font-size:0.9em;">Connecting to Ethereum & resolving...</p>
+        </div>
+    </div>
+
+    <style>
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+    <script>
+        document.querySelector('form').addEventListener('submit', function() {
+            document.getElementById('loading').style.display = 'block';
+            const btn = document.querySelector('button');
+            btn.disabled = true;
+            btn.style.opacity = '0.7';
+            btn.innerText = 'Processing...';
+        });
+    </script>
+</body>
+</html>

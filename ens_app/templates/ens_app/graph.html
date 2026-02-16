@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ENS Graph Visualization</title>
+    <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <link href="https://unpkg.com/vis-network/styles/vis-network.min.css" rel="stylesheet" type="text/css" />
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f0f2f5; padding: 2rem; color: #1a202c; }
+        .container { max-width: 1000px; margin: 0 auto; background: white; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); overflow: hidden; padding: 2rem; display: flex; flex-direction: column; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+        h1 { margin: 0; color: #333; }
+        textarea { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-family: monospace; margin-bottom: 1rem; box-sizing: border-box; resize: vertical; }
+        button { padding: 12px 24px; background: #3b82f6; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; transition: background 0.2s; }
+        button:hover { background: #2563eb; }
+        .graph-container { position: relative; border: 1px solid #e2e8f0; border-radius: 8px; height: 600px; background: #fafafa; }
+        #mynetwork { width: 100%; height: 100%; }
+        .back-link { display: inline-block; color: #3b82f6; text-decoration: none; font-weight: 500; }
+        .back-link:hover { text-decoration: underline; }
+        
+        /* Loading Overlay */
+        #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; background: rgba(255,255,255,0.9); padding: 20px; border-radius: 8px; z-index: 10; display: none; }
+        .spinner { display: inline-block; width: 30px; height: 30px; border: 3px solid #f3f3f3; border-top: 3px solid #3b82f6; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Custom Toolbar */
+        div.vis-network div.vis-manipulation {
+            background: #fff;
+            padding-top: 8px;
+            height: 42px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        div.vis-network div.vis-edit-mode div.vis-button {
+            background: white;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            color: #475569;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        div.vis-network div.vis-edit-mode div.vis-button:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+            color: #1e293b;
+        }
+        div.vis-network div.vis-close { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <a href="{% url 'index' %}" class="back-link">&larr; Back to Search</a>
+            <h1>Social Graph</h1>
+        </div>
+        
+        <p style="color: #666; margin-bottom: 1rem;">
+            Visualize and edit connections. 
+            <strong>Double-click</strong> a node to view profile. 
+            Use the toolbar to <strong>Add Node</strong> or <strong>Add Edge</strong>.
+        </p>
+
+        <!-- Hidden form for initial input, simplified UI -->
+        {% if input_pairs %}
+        <details style="margin-bottom: 1rem;">
+            <summary style="cursor: pointer; color: #3b82f6;">Show Input Data</summary>
+            <form method="POST" style="margin-top: 10px;">
+                {% csrf_token %}
+                <textarea name="pairs" rows="4">{{ input_pairs }}</textarea>
+                <button type="submit">Reload Graph</button>
+            </form>
+        </details>
+        {% endif %}
+        
+        <div class="graph-container">
+            <div id="mynetwork"></div>
+            <div id="loading">
+                <div class="spinner"></div>
+                <p style="margin-top: 10px; color: #555;">Processing...</p>
+            </div>
+        </div>
+        
+        <div style="margin-top: 1rem; color: #666; font-size: 0.9em; text-align: center;">
+            <span style="display:inline-block; margin-right: 15px;">🔵 Node: ENS Name</span>
+            <span style="display:inline-block;">➡️ Edge: Connection</span>
+        </div>
+
+        <details style="margin-top: 2rem;">
+            <summary style="cursor: pointer; color: #3b82f6; font-weight: 500;">View All Relationships</summary>
+            <div style="margin-top: 10px; max-height: 300px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px;">
+                {% if edges_list %}
+                    <ul style="list-style: none; padding: 0; margin: 0;">
+                        {% for edge in edges_list %}
+                            <li style="padding: 5px; border-bottom: 1px solid #f1f5f9;">
+                                {{ edge.from }} &harr; {{ edge.to }}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p style="color: #666; margin: 0;">No connections found.</p>
+                {% endif %}
+            </div>
+        </details>
+    </div>
+
+    {% if nodes %}
+    <script type="text/javascript">
+        var nodes = new vis.DataSet({{ nodes|safe }});
+        var edges = new vis.DataSet({{ edges|safe }});
+        var container = document.getElementById('mynetwork');
+        var loading = document.getElementById('loading');
+
+        var data = { nodes: nodes, edges: edges };
+        var options = {
+            nodes: {
+                shape: 'dot',
+                size: 25,
+                font: { size: 14, face: 'sans-serif' },
+                borderWidth: 2,
+                color: { background: '#bfdbfe', border: '#3b82f6', highlight: { background: '#93c5fd', border: '#2563eb' } }
+            },
+            edges: {
+                width: 2,
+                color: { color: '#cbd5e1', highlight: '#94a3b8' },
+                arrows: 'to',
+                smooth: { type: 'continuous' }
+            },
+            physics: {
+                stabilization: false,
+                barnesHut: { gravitationalConstant: -8000, springConstant: 0.04, springLength: 95 }
+            },
+            interaction: { hover: true },
+            manipulation: {
+                enabled: true,
+                initiallyActive: true,
+                addNode: function(data, callback) {
+                    var name = prompt("Enter ENS Name for new node:");
+                    if (name) {
+                        name = name.trim();
+                        if (!name.endsWith('.eth')) name += '.eth';
+                        data.id = name;
+                        data.label = name;
+                        callback(data);
+                    } else {
+                        callback(null);
+                    }
+                },
+                deleteNode: false, 
+                addEdge: function(data, callback) {
+                    if (data.from == data.to) { callback(null); return; }
+                    loading.style.display = 'block';
+                    fetch('/api/add_edge/', {
+                        method: 'POST',
+                        body: JSON.stringify({from: data.from, to: data.to})
+                    })
+                    .then(response => response.json())
+                    .then(result => {
+                        loading.style.display = 'none';
+                        if (result.status === 'success') {
+                            callback(data);
+                        } else {
+                            alert('Error: ' + (result.error || 'Unknown'));
+                            callback(null);
+                        }
+                    })
+                    .catch(err => { loading.style.display = 'none'; console.error(err); callback(null); });
+                },
+                deleteEdge: function(data, callback) {
+                    var edge = edges.get(data.edges[0]);
+                    loading.style.display = 'block';
+                    fetch('/api/delete_edge/', {
+                        method: 'POST',
+                        body: JSON.stringify({from: edge.from, to: edge.to})
+                    })
+                    .then(response => response.json())
+                    .then(result => {
+                        loading.style.display = 'none';
+                        if (result.status === 'success') {
+                            callback(data);
+                        } else {
+                            alert('Error: ' + (result.error || 'Unknown'));
+                            callback(null);
+                        }
+                    })
+                    .catch(err => { loading.style.display = 'none'; console.error(err); callback(null); });
+                }
+            }
+        };
+        var network = new vis.Network(container, data, options);
+        
+        network.on("doubleClick", function (params) {
+             if (params.nodes.length > 0) {
+                var nodeId = params.nodes[0];
+                window.location.href = "/profile/" + nodeId + "/";
+            }
+        });
+    </script>
+    {% endif %}
+</body>
+</html>

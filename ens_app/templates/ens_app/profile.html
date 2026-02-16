@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ENS Profile: {{ name }}</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f0f2f5; padding: 2rem; color: #1a202c; }
+        .container { max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); overflow: hidden; }
+        .header { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: white; padding: 2rem; text-align: center; }
+        .avatar { width: 100px; height: 100px; border-radius: 50%; border: 4px solid white; margin-bottom: 1rem; object-fit: cover; background: #e2e8f0; }
+        .name { font-size: 24px; font-weight: bold; margin: 0; }
+        .address { font-family: monospace; opacity: 0.9; font-size: 14px; margin-top: 0.5rem; word-break: break-all; }
+        .content { padding: 2rem; }
+        .record-item { display: flex; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid #edf2f7; }
+        .record-item:last-child { border-bottom: none; }
+        .record-key { font-weight: 600; color: #4a5568; text-transform: capitalize; }
+        .record-value { color: #2d3748; text-align: right; max-width: 70%; word-break: break-word; }
+        .error { color: #e53e3e; text-align: center; padding: 2rem; }
+        .back-link { display: block; text-align: center; margin-top: 2rem; color: #3b82f6; text-decoration: none; }
+        .back-link:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        {% if profile and not profile.error %}
+            <div class="header">
+                {% if profile.records.avatar %}
+                    <img src="{{ profile.records.avatar }}" alt="Avatar" class="avatar" onerror="this.style.display='none'">
+                {% else %}
+                    <div class="avatar" style="display:inline-block; line-height:100px; font-size:40px; color:#cbd5e0;">?</div>
+                {% endif %}
+                <h1 class="name">{{ profile.name }}</h1>
+                <div class="address">{{ profile.address }}</div>
+            </div>
+            <div class="content">
+                <div class="record-item">
+                    <span class="record-key">Owner</span>
+                    <span class="record-value">{{ profile.owner }}</span>
+                </div>
+                {% if profile.resolver_address %}
+                <div class="record-item">
+                    <span class="record-key">Resolver</span>
+                    <span class="record-value">{{ profile.resolver_address }}</span>
+                </div>
+                {% endif %}
+                
+                {% if profile.records %}
+                    {% for key, value in profile.records.items %}
+                        {% if key != 'avatar' %}
+                            <div class="record-item">
+                                <span class="record-key">{{ key }}</span>
+                                <span class="record-value">{{ value|urlize }}</span>
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                {% else %}
+                    <p style="text-align: center; color: #718096;">No text records found.</p>
+                {% endif %}
+            </div>
+        {% else %}
+            <div class="error">
+                <h2>Profile Not Found</h2>
+                <p>{{ profile.error|default:"Could not resolve name or name does not exist." }}</p>
+            </div>
+        {% endif %}
+    </div>
+    <a href="{% url 'index' %}" class="back-link">Search another name</a>
+</body>
+</html>
